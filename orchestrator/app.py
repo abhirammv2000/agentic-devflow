@@ -224,6 +224,17 @@ async def get_audit(run_id: str) -> dict[str, Any]:
 @app.post("/runs/{run_id}/approve", dependencies=[Depends(require_token)])
 async def approve(run_id: str, req: ApprovalRequest) -> dict[str, Any]:
     eng = _engine()
+    # Claim before reading the status, so two approvals sent at once cannot both resume the run
+    # and run the approved tool twice.
+    if not run_store.try_claim(run_id):
+        raise HTTPException(status_code=409, detail="run is already being resumed")
+    try:
+        return await _approve_claimed(eng, run_id, req)
+    finally:
+        run_store.release(run_id)
+
+
+async def _approve_claimed(eng: AgentEngine, run_id: str, req: ApprovalRequest) -> dict[str, Any]:
     run = run_store.load(run_id)
     if run is None:
         raise HTTPException(status_code=404, detail="no such run")

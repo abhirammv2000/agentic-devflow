@@ -12,6 +12,7 @@ in memory for the length of one call, and this one has to be able to pause.
 from __future__ import annotations
 
 import json
+import threading
 import time
 import uuid
 from dataclasses import asdict, dataclass, field
@@ -102,6 +103,25 @@ class RunStore:
     def __init__(self, directory: Path | None = None) -> None:
         self.dir = directory or settings.runs_dir
         self.dir.mkdir(parents=True, exist_ok=True)
+        self._resuming: set[str] = set()
+        self._resuming_lock = threading.Lock()
+
+    def try_claim(self, run_id: str) -> bool:
+        """Claim a run for resuming. Only one caller gets True until it calls release.
+
+        Two approvals for the same pause can arrive together, and both would see the run
+        waiting and run the approved tool. The claim makes the check and the resume one step.
+        It only covers this process, like the rest of this store.
+        """
+        with self._resuming_lock:
+            if run_id in self._resuming:
+                return False
+            self._resuming.add(run_id)
+            return True
+
+    def release(self, run_id: str) -> None:
+        with self._resuming_lock:
+            self._resuming.discard(run_id)
 
     def _path(self, run_id: str) -> Path:
         return self.dir / (run_id + ".json")

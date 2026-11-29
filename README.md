@@ -23,7 +23,7 @@ pip install -r requirements.txt
 cp .env.example .env                               # set ANTHROPIC_API_KEY
 
 python scripts/smoke_test.py                       # no model calls, checks MCP and policy
-python -m pytest -q                                # 185 tests
+python -m pytest -q                                # 188 tests
 
 python scripts/demo.py issue_triage --repo acme/checkout-service --number 41
 ```
@@ -66,8 +66,9 @@ Four risk tiers and three autonomy levels ([policy.py](orchestrator/policy.py)):
 - Merging always needs a human, whatever the level. It is not configurable.
 - A tool nobody classified is treated as `critical`, so adding an MCP server cannot quietly widen what runs unattended.
 - If the model proposes five calls at once and one needs approval, none of them run until the decision comes back.
+- If two approvals for the same pause arrive at once, only the first resumes the run. The second gets a 409, so the approved action runs once.
 
-All three are covered by tests. [ARCHITECTURE.md](ARCHITECTURE.md) explains why the agent loop is hand-written instead of using an SDK tool runner, and [docs/DESIGN_NOTES.md](docs/DESIGN_NOTES.md) has the design questions I expect and what I measured.
+All four are covered by tests. [ARCHITECTURE.md](ARCHITECTURE.md) explains why the agent loop is hand-written instead of using an SDK tool runner, and [docs/DESIGN_NOTES.md](docs/DESIGN_NOTES.md) has the design questions I expect and what I measured.
 
 ## Prompt injection
 
@@ -163,10 +164,10 @@ scripts/           demo CLI, smoke test, reset
 
 ## Limits
 
-- Run state is stored as JSON files, which is fine for one process and not for several.
+- Run state is stored as JSON files, which is fine for one process and not for several. The claim that stops two approvals resuming the same run is per process too.
 - Only GitHub has been run live. Jira has only been run against the mock backend.
 - The test runner is limited by an allow-list, not a real sandbox. Put it in a container before pointing it at code you don't trust.
 - The approve and reject links in workflow 04 are signed and expire, but anyone holding one can use it until then. Set `DEVFLOW_PUBLIC_URL` so the links go to the orchestrator's confirm page, where a link preview cannot approve anything. Without it they go to the n8n webhook, which decides on a plain GET.
-- The 185 tests check the loop, policy, injection defences, signed approval links, MCP layer, HTTP contract, both model formats and the benchmark graders. The evals are written and have run once, on a 7B local model. They have not run on a stronger model.
+- The 188 tests check the loop, policy, injection defences, signed approval links, MCP layer, HTTP contract, both model formats and the benchmark graders. The evals are written and have run once, on a 7B local model. They have not run on a stronger model.
 - The taint rule counts every read as outside text, so at `autonomous` almost every publish waits for a person. That is the point, but it makes `autonomous` close to `semi` for publishing.
 - The rate limit and the metrics are per process.
