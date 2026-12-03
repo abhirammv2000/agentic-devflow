@@ -130,7 +130,7 @@ DEVFLOW_PROVIDER=ollama     DEVFLOW_MODEL=qwen3:32b          # or any OpenAI-com
 
 What has actually been run:
 
-- **Claude, live:** `review_pr` against [a real sandbox pull request](https://github.com/abhirammv2000/devflow-sandbox/pull/1). It found the planted double-charge bug and two smaller defects. It also hit something the mock never showed: GitHub rejects `APPROVE` on your own PR with a 422, so the tool now falls back to a plain comment.
+- **Claude, live:** `review_pr` against [a real sandbox pull request](https://github.com/abhirammv2000/devflow-sandbox/pull/1). The planted bug, a retry that can charge a card twice, is described in the function's own docstring, so finding it proves little. The review also found two defects the docstring does not mention: a retry that times out again is returned as if it succeeded, and provider exceptions are not handled. It also hit something the mock never showed: GitHub rejects `APPROVE` on your own PR with a 422, so the tool now falls back to a plain comment.
 - **A local 7B model:** `issue_triage` completed end to end on `qwen2.5-coder:7b` through Ollama, and the approval gate held. Across two runs it rated the same bug sev2 once and sev1 once, so a small model works mechanically but not reliably.
 
 ## Usage and cost
